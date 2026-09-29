@@ -7,6 +7,7 @@ import {
   type SaveData,
   type Settings,
 } from './schema';
+import { isPlayerId } from './playerId';
 
 type Rec = Record<string, unknown>;
 
@@ -72,7 +73,7 @@ function sanitizeUpgrades(v: unknown): Record<string, number> {
 /**
  * v1–v4 share a layout: v2 adds `rogueHighscores` and `upgrades` (empty when missing); v3 drops the beat run's
  * `highscores` table and adds `settings.beatLock`; v4 adds `dailyHighscores` and `dailyPlayed`; v5 adds
- * `settings.tilt`.
+ * `settings.tilt`; v6 adds `playerId`.
  */
 function sanitize(o: Rec): SaveData {
   const d = defaultSave();
@@ -80,6 +81,7 @@ function sanitize(o: Rec): SaveData {
   const equipped: Rec = isRecord(o.equipped) ? o.equipped : {};
   return {
     version: SAVE_VERSION,
+    playerId: isPlayerId(o.playerId) ? o.playerId : null,
     credits: Math.floor(num(o.credits, d.credits, 0)),
     rogueHighscores: sanitizeHighscores(o.rogueHighscores),
     dailyHighscores: sanitizeHighscores(o.dailyHighscores),
@@ -103,6 +105,7 @@ export function migrate(raw: unknown): SaveData {
     case 3:
     case 4:
     case 5:
+    case 6:
       return sanitize(raw);
     default:
       throw new Error(`unsupported save version ${String(raw.version)}`);

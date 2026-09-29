@@ -110,12 +110,48 @@ describe('Leaderboard', () => {
     expect(lb.top('rogue')).toEqual([entry]);
   });
 
+  it('tags a score with the player ID when there is one', async () => {
+    const fetchFn = vi
+      .fn<FetchFn>()
+      .mockResolvedValueOnce(new Response(null, { status: 201 }))
+      .mockResolvedValueOnce(json([row]));
+    const lb = new Leaderboard(config, fetchFn);
+    await lb.submit('rogue', entry, '0f8fad5b-d9cb-469f-a165-70867728950e');
+    expect(JSON.parse(fetchFn.mock.calls[0]![1]!.body as string).player_id).toBe(
+      '0f8fad5b-d9cb-469f-a165-70867728950e',
+    );
+  });
+
   it('reports a rejected submit', async () => {
     const fetchFn = vi.fn<FetchFn>().mockResolvedValue(json({ message: 'check violation' }, 400));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const lb = new Leaderboard(config, fetchFn);
     expect(await lb.submit('rogue', entry)).toBe(false);
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('logRun', () => {
+  const run = { mode: 'rogue', score: 0, world: 0, stage: 1, loop: 0, kills: 3, bosses: 0, upgrades: 1 } as const;
+
+  it('posts one row to runs and does not touch the tables', async () => {
+    const fetchFn = vi.fn<FetchFn>().mockResolvedValue(new Response(null, { status: 201 }));
+    const lb = new Leaderboard(config, fetchFn);
+    expect(await lb.logRun('0f8fad5b-d9cb-469f-a165-70867728950e', run)).toBe(true);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchFn.mock.calls[0]!;
+    expect(url).toBe('https://abc.supabase.co/rest/v1/runs');
+    expect(JSON.parse(init!.body as string)).toEqual({ player_id: '0f8fad5b-d9cb-469f-a165-70867728950e', ...run });
+    expect(lb.version).toBe(0);
+  });
+
+  it('swallows failures and is inert without config', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchFn = vi.fn<FetchFn>().mockRejectedValue(new TypeError('offline'));
+    expect(await new Leaderboard(config, fetchFn).logRun('x', run)).toBe(false);
+    const idle = vi.fn<FetchFn>();
+    expect(await new Leaderboard(null, idle).logRun('x', run)).toBe(false);
+    expect(idle).not.toHaveBeenCalled();
   });
 });
 

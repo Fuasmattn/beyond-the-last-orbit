@@ -9,6 +9,18 @@ export interface LeaderboardConfig {
   key: string;
 }
 
+/** One finished run, as stored in the `runs` table (columns match supabase/leaderboard.sql). */
+export interface RunRecord {
+  mode: Board;
+  score: number;
+  world: number;
+  stage: number;
+  loop: number;
+  kills: number;
+  bosses: number;
+  upgrades: number;
+}
+
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 const TIMEOUT_MS = 6000;
@@ -89,30 +101,42 @@ export class Leaderboard {
   }
 
   /** Sends a score, then reloads that table. True only if the score was stored. */
-  async submit(mode: Board, entry: HighscoreEntry): Promise<boolean> {
+  async submit(mode: Board, entry: HighscoreEntry, playerId: string | null = null): Promise<boolean> {
+    const stored = await this.post('scores', {
+      mode,
+      initials: entry.initials,
+      score: entry.score,
+      world: entry.world,
+      stage: entry.stage,
+      loop: entry.loop,
+      ...(playerId ? { player_id: playerId } : {}),
+    });
+    if (!stored) return false;
+    await this.refresh(mode);
+    return true;
+  }
+
+  /** Records one finished run for player stats (M24). Fire-and-forget: never throws, never retried. */
+  logRun(playerId: string, run: RunRecord): Promise<boolean> {
+    return this.post('runs', { player_id: playerId, ...run });
+  }
+
+  private async post(table: 'scores' | 'runs', body: Record<string, unknown>): Promise<boolean> {
     const c = this.config;
     if (!c) return false;
     try {
-      const res = await this.fetchFn(`${c.url}/rest/v1/scores`, {
+      const res = await this.fetchFn(`${c.url}/rest/v1/${table}`, {
         method: 'POST',
         headers: { apikey: c.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify({
-          mode,
-          initials: entry.initials,
-          score: entry.score,
-          world: entry.world,
-          stage: entry.stage,
-          loop: entry.loop,
-        }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return true;
     } catch (err) {
-      console.warn('Leaderboard: could not submit score', err);
+      console.warn(`Leaderboard: could not send to ${table}`, err);
       return false;
     }
-    await this.refresh(mode);
-    return true;
   }
 }
 

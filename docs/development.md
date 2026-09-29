@@ -24,11 +24,13 @@ One-time setup after pushing to GitHub: **Settings → Pages → Build and deplo
 Without configuration the game only keeps local high scores. To share them:
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. **SQL Editor → New query**: paste and run `supabase/leaderboard.sql` (re-run it after upgrading to M16: it widens the `mode` check for daily boards).
+2. **SQL Editor → New query**: paste and run `supabase/leaderboard.sql` (re-run it after upgrading to M16: it widens the `mode` check for daily boards; and again for M24 **before** deploying it: it adds `scores.player_id` and the `runs` table).
 3. **Project Settings → API Keys**: copy the project URL and the **publishable** key (`sb_publishable_…`, safe to ship in the page; never use the secret key).
 4. GitHub repo **Settings → Secrets and variables → Actions → Variables**: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`, then re-run the deploy.
 
 For local builds, put the same two values in `.env.local`. Remove bad rows in the Supabase **Table Editor**.
+
+Each browser gets an anonymous player ID (a random UUID in the save; no accounts). It is stored with every score, and every finished run adds a row to `runs`. Clients can write these IDs but never read them back. Example player queries are in `docs/superpowers/specs/2026-09-29-m24-player-id-design.md`.
 
 ## Code layout
 

@@ -14,6 +14,7 @@ import { browserTilt } from '../input/tilt';
 import { TouchInput } from '../input/touch';
 import { Leaderboard, readLeaderboardConfig } from '../leaderboard/leaderboard';
 import { dailyBoard, dayKey } from '../meta/daily';
+import { newPlayerId } from '../persist/playerId';
 import { loadSave, memoryStore, writeSave, type KeyValueStore } from '../persist/save';
 import { CalibrationScene } from '../scenes/calibrationScene';
 import { GameOverScene } from '../scenes/gameOverScene';
@@ -88,6 +89,10 @@ export async function startApp(host: HTMLElement): Promise<void> {
 
   const store = browserStore();
   const { data: save, reset } = loadSave(store);
+  if (!save.playerId) {
+    save.playerId = newPlayerId();
+    writeSave(store, save);
+  }
   const leaderboard = new Leaderboard(readLeaderboardConfig(import.meta.env));
   void leaderboard.refresh('rogue');
   void leaderboard.refresh(dailyBoard(dayKey()));

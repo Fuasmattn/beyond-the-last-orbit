@@ -58,6 +58,18 @@ export class GameOverScene implements Scene {
     );
     ctx.save.credits += this.earned;
     ctx.persist();
+    if (ctx.save.playerId) {
+      void ctx.leaderboard.logRun(ctx.save.playerId, {
+        mode: summary.board,
+        score: summary.score,
+        world: summary.world,
+        stage: summary.stage,
+        loop: summary.loop,
+        kills: summary.kills,
+        bosses: summary.bossesKilled,
+        upgrades: summary.upgrades,
+      });
+    }
 
     const title = new PixelText(g, 'GAME OVER', 0xff3b5c);
     title.scale.set(2);
@@ -222,7 +234,7 @@ export class GameOverScene implements Scene {
     }
     this.setHeading('SENDING SCORE...');
     this.tableLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-    void lb.submit(this.summary.board, entry).then((ok) => {
+    void lb.submit(this.summary.board, entry, this.ctx.save.playerId).then((ok) => {
       if (this.destroyed) return;
       const fresh = this.globalTable;
       if (ok && fresh) {

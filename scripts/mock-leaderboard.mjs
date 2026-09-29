@@ -10,8 +10,30 @@ const rows = [
   { mode: `daily:${new Date().toISOString().slice(0, 10)}`, initials: 'DAY', score: 12000, world: 1, stage: 1, loop: 0 },
 ].map((r, i) => ({ ...r, created_at: new Date(Date.UTC(2026, 8, 20 + i)).toISOString() }));
 
+const runs = [];
+
 const between = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const COLUMNS = new Set(['mode', 'initials', 'score', 'world', 'stage', 'loop', 'player_id']);
+const RUN_COLUMNS = new Set(['player_id', 'mode', 'score', 'world', 'stage', 'loop', 'kills', 'bosses', 'upgrades']);
+// PostgREST rejects unknown or ungranted columns.
+const onlyColumns = (r, cols) => Object.keys(r).every((k) => cols.has(k));
+const validRun = (r) =>
+  onlyColumns(r, RUN_COLUMNS) &&
+  typeof r.player_id === 'string' &&
+  UUID.test(r.player_id) &&
+  typeof r.mode === 'string' &&
+  /^(rogue|daily:\d{4}-\d{2}-\d{2})$/.test(r.mode) &&
+  between(r.score, 0, 100_000_000) &&
+  between(r.world, 0, 9) &&
+  between(r.stage, 1, 20) &&
+  between(r.loop, 0, 99) &&
+  between(r.kills, 0, 1_000_000) &&
+  between(r.bosses, 0, 999) &&
+  between(r.upgrades, 0, 999);
 const valid = (r) =>
+  onlyColumns(r, COLUMNS) &&
+  (r.player_id === undefined || (typeof r.player_id === 'string' && UUID.test(r.player_id))) &&
   typeof r.mode === 'string' &&
   /^(rogue|rhythm|daily:\d{4}-\d{2}-\d{2})$/.test(r.mode) &&
   typeof r.initials === 'string' &&
@@ -35,8 +57,10 @@ createServer((req, res) => {
   };
   if (req.method === 'OPTIONS') return send(204);
   if (FAIL) return send(503, { message: 'mock outage' });
-  if (url.pathname !== '/rest/v1/scores') return send(404, { message: 'not found' });
+  const table = url.pathname.replace(/^\/rest\/v1\//, '');
+  if (table !== 'scores' && table !== 'runs') return send(404, { message: 'not found' });
   if (!req.headers.apikey) return send(401, { message: 'no apikey' });
+  if (table === 'runs' && req.method !== 'POST') return send(401, { message: 'runs are write-only' });
 
   if (req.method === 'GET') {
     const mode = (url.searchParams.get('mode') ?? '').replace(/^eq\./, '');
@@ -45,7 +69,7 @@ createServer((req, res) => {
       .filter((r) => r.mode === mode)
       .sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at))
       .slice(0, limit)
-      .map(({ mode: _m, ...r }) => r);
+      .map(({ mode: _m, player_id: _p, ...r }) => r);
     return send(200, top);
   }
   if (req.method === 'POST') {
@@ -57,6 +81,12 @@ createServer((req, res) => {
         r = JSON.parse(body);
       } catch {
         return send(400, { message: 'bad json' });
+      }
+      if (table === 'runs') {
+        if (!validRun(r)) return send(400, { message: 'check violation' });
+        runs.push({ ...r, created_at: new Date().toISOString() });
+        console.log('run', r, `(${new Set(runs.map((x) => x.player_id)).size} players, ${runs.length} runs)`);
+        return send(201);
       }
       if (!valid(r)) return send(400, { message: 'check violation' });
       rows.push({ ...r, created_at: new Date().toISOString() });

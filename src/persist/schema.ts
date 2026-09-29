@@ -1,5 +1,5 @@
 export const SAVE_KEY = 'beyond-the-last-orbit:v1';
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const MAX_HIGHSCORES = 10;
 
 export interface HighscoreEntry {
@@ -33,6 +33,8 @@ export interface Settings {
 
 export interface SaveData {
   version: number;
+  /** Anonymous player ID (random UUID) sent with scores and runs; null until first boot fills it in. */
+  playerId: string | null;
   credits: number;
   /** Local high score table (fallback for the global one). */
   rogueHighscores: HighscoreEntry[];
@@ -50,6 +52,7 @@ export interface SaveData {
 export function defaultSave(): SaveData {
   return {
     version: SAVE_VERSION,
+    playerId: null,
     credits: 0,
     rogueHighscores: [],
     dailyHighscores: [],

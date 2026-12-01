@@ -189,7 +189,7 @@ export class GameRenderer {
     // Gauntlet stages scroll: the stars stream past while the waves fly through.
     const gauntlet = !state.boss && state.rogue.fight === 'gauntlet' && (state.phase === 'playing' || state.phase === 'stageIntro');
     this.starfield.update(dt, warp ? 1 + WARP_SPEED * Math.sin(Math.PI * warpProgress) : gauntlet ? GAUNTLET.scrollMul : 1);
-    this.renderPlanet(state, dt, warp, pulse, Math.max(state.fieldW, viewW));
+    this.renderPlanet(state, dt, warp, pulse, Math.max(state.fieldW, viewW), gauntlet ? GAUNTLET.scrollMul : 1);
 
     const worldTint = lerpColor(
       WORLD_TINT[worldAt(state.world).id],
@@ -327,8 +327,8 @@ export class GameRenderer {
       .fill({ color: WALL_COLOR, alpha: 0.35 });
   }
 
-  /** `width`: the planet and grid span the field, or the whole view when that is wider. */
-  private renderPlanet(state: SimState, dt: number, warp: boolean, pulse: number, width: number): void {
+  /** `width`: the planet spans the field, or the whole view when that is wider. `scrollMul` speeds its surface. */
+  private renderPlanet(state: SimState, dt: number, warp: boolean, pulse: number, width: number, scrollMul: number): void {
     const id = worldAt(state.world).id;
     if (id !== this.world || width !== this.backdropW) {
       this.planet?.root.destroy({ children: true });
@@ -337,7 +337,7 @@ export class GameRenderer {
       this.world = id;
       this.backdropW = width;
     }
-    this.planet?.update(dt, pulse);
+    this.planet?.update(dt, pulse, scrollMul);
     const target = warp ? 0 : 1;
     this.planetLayer.alpha += (target - this.planetLayer.alpha) * Math.min(1, dt * 3);
   }

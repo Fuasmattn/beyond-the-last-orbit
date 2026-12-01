@@ -12,7 +12,11 @@ export interface GameTextures {
 }
 
 export function textureFromGrid(grid: PixelGrid): Texture {
-  const { width, height, data } = gridToRGBA(grid);
+  return textureFromRGBA(gridToRGBA(grid));
+}
+
+/** A nearest-filtered texture from raw RGBA pixels (pixel fonts, icons, the planet surfaces). */
+export function textureFromRGBA({ width, height, data }: { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> }): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
